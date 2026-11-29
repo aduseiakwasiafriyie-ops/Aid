@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lecturer Portal – Attendance</title>
+<style>
+  :root { --bg:#f3f5fa; --card:#fff; --text:#1f2937; --muted:#6b7280; --primary:#2563eb; --primary-dark:#1d4ed8; --danger:#dc2626; --border:#d1d5db; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+  header { background: linear-gradient(135deg, #0f766e, var(--primary)); color:#fff; padding:26px 16px; text-align:center; }
+  header h1 { margin:0 0 4px; font-size:1.6rem; }
+  header p { margin:0; opacity:.9; }
+  main { max-width:980px; margin:-20px auto 40px; padding:0 16px; }
+  .card { background:var(--card); border-radius:14px; padding:22px; margin-bottom:20px; box-shadow:0 4px 14px rgba(0,0,0,.08); }
+  .card h2 { margin-top:0; font-size:1.2rem; }
+  label { display:block; font-weight:600; font-size:.9rem; margin-bottom:6px; }
+  input, select { width:100%; padding:11px 12px; font-size:1rem; border:1px solid var(--border); border-radius:8px; background:#fff; color:var(--text); }
+  input:focus, select:focus { outline:2px solid var(--primary); border-color:var(--primary); }
+  button { cursor:pointer; border:none; border-radius:8px; padding:11px 18px; font-size:1rem; font-weight:600; }
+  .btn-primary { background:var(--primary); color:#fff; width:100%; margin-top:16px; }
+  .btn-primary:hover { background:var(--primary-dark); }
+  .btn-primary:disabled { opacity:.6; cursor:not-allowed; }
+  .btn-light { background:#e5e7eb; color:var(--text); }
+  .btn-light:hover { background:#d1d5db; }
+  .btn-danger { background:#fee2e2; color:var(--danger); }
+  .linkbtn { background:none; color:var(--primary); padding:0; font-size:.9rem; margin-top:12px; }
+  .message { margin-top:14px; padding:10px 12px; border-radius:8px; font-size:.95rem; display:none; }
+  .message.err { display:block; background:#fee2e2; color:#991b1b; }
+  .message.ok { display:block; background:#dcfce7; color:#166534; }
+  .login { max-width:420px; margin:0 auto; }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:20px; }
+  .stat { background:var(--card); border-radius:12px; padding:16px; text-align:center; box-shadow:0 4px 14px rgba(0,0,0,.08); }
+  .stat b { display:block; font-size:1.7rem; color:var(--primary); }
+  .stat span { color:var(--muted); font-size:.85rem; }
+  .filters { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:14px; }
+  @media (max-width:700px) { .filters { grid-template-columns:1fr 1fr; } .stats { grid-template-columns:1fr; } }
+  .actions { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
+  .actions .grow { flex:1; }
+  .count { color:var(--muted); font-size:.9rem; margin-bottom:10px; }
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:.95rem; }
+  th, td { text-align:left; padding:10px 8px; border-bottom:1px solid #e5e7eb; white-space:nowrap; }
+  th { background:#f9fafb; font-size:.85rem; text-transform:uppercase; letter-spacing:.03em; color:var(--muted); }
+  .empty { text-align:center; color:var(--muted); padding:24px 0; }
+  .topbar { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px; }
+  .topbar a { color:var(--primary); font-weight:600; text-decoration:none; }
+  .who { color:var(--muted); font-size:.9rem; margin-right:8px; }
+  .hidden { display:none; }
+  @media print {
+    header, .actions, .filters, .topbar, .stats { display:none !important; }
+    body { background:#fff; } .card { box-shadow:none; padding:0; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎓 Lecturer Portal</h1>
+  <p>View students who attended class</p>
+</header>
+
+<main>
+  <!-- LOGIN -->
+  <section id="loginView" class="card login">
+    <h2>Lecturer sign in</h2>
+    <form id="loginForm" novalidate>
+      <div style="margin-bottom:14px">
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="username" required>
+      </div>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <button type="submit" id="loginBtn" class="btn-primary">Sign in</button>
+      <button type="button" id="resetBtn" class="linkbtn">Forgot password?</button>
+      <div id="loginMsg" class="message"></div>
+    </form>
+  </section>
+
+  <!-- DASHBOARD -->
+  <div id="dashView" class="hidden">
+    <div class="topbar">
+      <a href="index.html">← Student attendance page</a>
+      <div><span class="who" id="who"></span><button id="logoutBtn" class="btn-danger">Sign out</button></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><b id="sToday">0</b><span>Present today</span></div>
+      <div class="stat"><b id="sTotal">0</b><span>All records</span></div>
+      <div class="stat"><b id="sCourses">0</b><span>Courses</span></div>
+    </div>
+
+    <section class="card">
+      <h2>Attendance records <small style="color:var(--muted);font-weight:400">(live)</small></h2>
+      <div id="dashMsg" class="message"></div>
+      <div class="filters">
+        <div><label for="fDate">Date</label><input id="fDate" type="date"></div>
+        <div><label for="fCourse">Course</label><select id="fCourse"><option value="">All courses</option></select></div>
+        <div><label for="fLevel">Level</label><select id="fLevel"><option value="">All levels</option></select></div>
+        <div><label for="fSearch">Search</label><input id="fSearch" type="search" placeholder="Name or phone"></div>
+      </div>
+      <div class="actions">
+        <button id="allDates" class="btn-light">Show all dates</button>
+        <span class="grow"></span>
+        <button id="printBtn" class="btn-light">🖨 Print</button>
+        <button id="exportBtn" class="btn-light">⬇ Export CSV</button>
+      </div>
+      <div class="count" id="count"></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Name</th><th>Course</th><th>Telephone</th><th>Level</th><th>Date</th><th>Time</th></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script type="module">
+  import { db, auth, configured } from "./firebase-config.js";
+  import { signInWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail }
+    from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import { collection, query, orderBy, onSnapshot }
+    from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  const $ = (id) => document.getElementById(id);
+  const loginView = $("loginView"), dashView = $("dashView");
+  const loginMsg = $("loginMsg"), dashMsg = $("dashMsg");
+  let records = [];
+  let unsubscribe = null;
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  function say(el, text, ok) { el.textContent = text; el.className = "message " + (ok ? "ok" : "err"); }
+  function clear(el) { el.className = "message"; }
+
+  function localDay() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  if (!configured) {
+    say(loginMsg, "Setup needed: paste your Firebase config into firebase-config.js (see README.md).", false);
+    $("loginBtn").disabled = true;
+  }
+
+  /* ---------- sign in / out ---------- */
+  $("loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    clear(loginMsg);
+    const email = $("email").value.trim(), pass = $("password").value;
+    if (!email || !pass) { say(loginMsg, "Enter your email and password.", false); return; }
+    $("loginBtn").disabled = true;
+    try {
+      await signInWithEmailAndPassword(auth, email, pass);
+    } catch (err) {
+      say(loginMsg, "Sign in failed. Check your email and password.", false);
+    } finally {
+      $("loginBtn").disabled = !configured;
+    }
+  });
+
+  $("resetBtn").addEventListener("click", async () => {
+    const email = $("email").value.trim();
+    if (!email) { say(loginMsg, "Type your email above first, then click “Forgot password?”.", false); return; }
+    try {
+      await sendPasswordResetEmail(auth, email);
+      say(loginMsg, "If that email has an account, a reset link has been sent.", true);
+    } catch (err) {
+      say(loginMsg, "Could not send the reset email.", false);
+    }
+  });
+
+  $("logoutBtn").addEventListener("click", () => signOut(auth));
+
+  onAuthStateChanged(auth, (user) => {
+    if (unsubscribe) { unsubscribe(); unsubscribe = null; }
+    if (!user) {
+      dashView.classList.add("hidden");
+      loginView.classList.remove("hidden");
+      records = [];
+      return;
+    }
+    loginView.classList.add("hidden");
+    dashView.classList.remove("hidden");
+    $("who").textContent = user.email;
+    if (!$("fDate").value) $("fDate").value = localDay();
+    clear(dashMsg);
+
+    const q = query(collection(db, "attendance"), orderBy("createdAt", "asc"));
+    unsubscribe = onSnapshot(q, (snap) => {
+      clear(dashMsg);
+      records = snap.docs.map((d) => {
+        const x = d.data();
+        return { ...x, ts: x.createdAt ? x.createdAt.toDate() : new Date() };
+      });
+      refresh();
+    }, (err) => {
+      records = [];
+      refresh();
+      if (err.code === "permission-denied") {
+        say(dashMsg, "This account is not approved as a lecturer. Ask the administrator to add your email to the rules.", false);
+      } else {
+        say(dashMsg, "Could not load records: " + err.message, false);
+      }
+    });
+  });
+
+  /* ---------- dashboard ---------- */
+  function fillSelect(sel, values, allLabel) {
+    const current = sel.value;
+    sel.innerHTML = `<option value="">${allLabel}</option>` +
+      values.map((v) => `<option>${esc(v)}</option>`).join("");
+    if (values.includes(current)) sel.value = current;
+  }
+
+  function refresh() {
+    const courseMap = new Map();
+    records.forEach((r) => { const k = r.course.trim().toLowerCase(); if (!courseMap.has(k)) courseMap.set(k, r.course.trim()); });
+    const courses = [...courseMap.values()].sort();
+    const levels = [...new Set(records.map((r) => r.level))].sort();
+    fillSelect($("fCourse"), courses, "All courses");
+    fillSelect($("fLevel"), levels, "All levels");
+
+    $("sToday").textContent = records.filter((r) => r.date === localDay()).length;
+    $("sTotal").textContent = records.length;
+    $("sCourses").textContent = courses.length;
+    renderTable();
+  }
+
+  function filtered() {
+    const d = $("fDate").value, c = $("fCourse").value.toLowerCase(), l = $("fLevel").value,
+          q = $("fSearch").value.trim().toLowerCase();
+    return records.filter((r) =>
+      (!d || r.date === d) &&
+      (!c || r.course.trim().toLowerCase() === c) &&
+      (!l || r.level === l) &&
+      (!q || (r.name + " " + r.phone).toLowerCase().includes(q)));
+  }
+
+  function renderTable() {
+    const list = filtered();
+    $("count").textContent = `${list.length} student(s) found`;
+    if (!list.length) {
+      $("tbody").innerHTML = '<tr><td colspan="7" class="empty">No attendance records match your filters.</td></tr>';
+      return;
+    }
+    $("tbody").innerHTML = list.map((r, i) =>
+      `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td>${esc(r.course)}</td><td>${esc(r.phone)}</td>` +
+      `<td>${esc(r.level)}</td><td>${esc(r.ts.toLocaleDateString())}</td>` +
+      `<td>${esc(r.ts.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))}</td></tr>`).join("");
+  }
+
+  ["fDate", "fCourse", "fLevel"].forEach((id) => $(id).addEventListener("change", renderTable));
+  $("fSearch").addEventListener("input", renderTable);
+  $("allDates").addEventListener("click", () => { $("fDate").value = ""; renderTable(); });
+  $("printBtn").addEventListener("click", () => window.print());
+
+  $("exportBtn").addEventListener("click", () => {
+    const list = filtered();
+    if (!list.length) { alert("No records to export."); return; }
+    const cell = (v) => '"' + String(v).replace(/"/g, '""') + '"';
+    const rows = [["Name", "Course", "Telephone", "Level", "Date", "Time"]];
+    list.forEach((r) => rows.push([r.name, r.course, r.phone, r.level, r.ts.toLocaleDateString(), r.ts.toLocaleTimeString()]));
+    const csv = rows.map((r) => r.map(cell).join(",")).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" }));
+    a.download = `class-attendance-${$("fDate").value || "all"}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(a.href);
+  });
+</script>
+</body>
+</html>

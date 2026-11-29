@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Attendance Register</title>
+<style>
+  :root { --bg:#f3f5fa; --card:#fff; --text:#1f2937; --muted:#6b7280; --primary:#2563eb; --primary-dark:#1d4ed8; --border:#d1d5db; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+  header { background: linear-gradient(135deg, var(--primary), #7c3aed); color:#fff; padding:28px 16px; text-align:center; }
+  header h1 { margin:0 0 4px; font-size:1.7rem; }
+  header p { margin:0; opacity:.9; }
+  main { max-width:640px; margin:-20px auto 40px; padding:0 16px; }
+  .card { background:var(--card); border-radius:14px; padding:22px; box-shadow:0 4px 14px rgba(0,0,0,.08); }
+  .card h2 { margin-top:0; font-size:1.2rem; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:600px) { .grid { grid-template-columns:1fr; } }
+  label { display:block; font-weight:600; font-size:.9rem; margin-bottom:6px; }
+  input, select { width:100%; padding:11px 12px; font-size:1rem; border:1px solid var(--border); border-radius:8px; background:#fff; color:var(--text); }
+  input:focus, select:focus { outline:2px solid var(--primary); border-color:var(--primary); }
+  button { cursor:pointer; border:none; border-radius:8px; padding:11px 18px; font-size:1rem; font-weight:600; }
+  .btn-primary { background:var(--primary); color:#fff; width:100%; margin-top:18px; }
+  .btn-primary:hover { background:var(--primary-dark); }
+  .btn-primary:disabled { opacity:.6; cursor:not-allowed; }
+  .message { margin-top:14px; padding:10px 12px; border-radius:8px; font-size:.95rem; display:none; }
+  .message.ok { display:block; background:#dcfce7; color:#166534; }
+  .message.err { display:block; background:#fee2e2; color:#991b1b; }
+  footer { text-align:center; color:var(--muted); font-size:.85rem; padding-bottom:30px; }
+  footer a { color:var(--primary); font-weight:600; text-decoration:none; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📋 Attendance Register</h1>
+  <p id="today"></p>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Mark your attendance</h2>
+    <form id="form" novalidate>
+      <div class="grid">
+        <div>
+          <label for="name">Full Name</label>
+          <input id="name" type="text" maxlength="100" placeholder="e.g. Kwame Mensah" required>
+        </div>
+        <div>
+          <label for="course">Course</label>
+          <input id="course" type="text" maxlength="100" placeholder="e.g. Computer Science" required>
+        </div>
+        <div>
+          <label for="phone">Telephone</label>
+          <input id="phone" type="tel" maxlength="20" placeholder="e.g. 0241234567" required>
+        </div>
+        <div>
+          <label for="level">Level</label>
+          <select id="level" required>
+            <option value="">Select level</option>
+            <option>100</option><option>200</option><option>300</option>
+            <option>400</option><option>500</option><option>600</option>
+          </select>
+        </div>
+      </div>
+      <button type="submit" id="submitBtn" class="btn-primary">Submit Attendance</button>
+      <div id="msg" class="message"></div>
+    </form>
+  </section>
+</main>
+
+<footer><a href="lecturer.html">Lecturer login</a></footer>
+
+<script type="module">
+  import { db, configured } from "./firebase-config.js";
+  import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  const form = document.getElementById("form");
+  const msg = document.getElementById("msg");
+  const btn = document.getElementById("submitBtn");
+
+  document.getElementById("today").textContent =
+    new Date().toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+
+  function showMsg(text, ok) {
+    msg.textContent = text;
+    msg.className = "message " + (ok ? "ok" : "err");
+  }
+
+  function localDay() {
+    const d = new Date();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${d.getFullYear()}-${m}-${day}`;
+  }
+
+  if (!configured) {
+    showMsg("Setup needed: paste your Firebase config into firebase-config.js (see README.md).", false);
+    btn.disabled = true;
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = document.getElementById("name").value.trim();
+    const course = document.getElementById("course").value.trim();
+    const phone = document.getElementById("phone").value.trim();
+    const level = document.getElementById("level").value;
+
+    if (!name || !course || !phone || !level) { showMsg("Please fill in all the fields.", false); return; }
+    if (!/^[+\d][\d\s\-]{6,18}$/.test(phone)) { showMsg("Please enter a valid telephone number.", false); return; }
+
+    const phoneKey = phone.replace(/\D/g, "");
+    const date = localDay();
+
+    btn.disabled = true;
+    btn.textContent = "Submitting…";
+    try {
+      await setDoc(doc(db, "attendance", `${date}_${phoneKey}`), {
+        name, course, phone, phoneKey, level, date,
+        createdAt: serverTimestamp()
+      });
+      form.reset();
+      showMsg(`Attendance recorded. Thank you, ${name}!`, true);
+    } catch (err) {
+      if (err && err.code === "permission-denied") {
+        showMsg("This telephone number has already signed in today (or the entry was not accepted).", false);
+      } else {
+        showMsg("Could not submit. Check your internet connection and try again.", false);
+      }
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Submit Attendance";
+    }
+  });
+</script>
+</body>
+</html>
