@@ -1,0 +1,38 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // >>> Put the email of every lecturer here (same emails you create in Authentication) <<<
+    function isLecturer() {
+      return request.auth != null
+        && request.auth.token.email in [
+          'lecturer1@example.com',
+          'lecturer2@example.com'
+        ];
+    }
+
+    match /attendance/{id} {
+      // Anyone (students) can ADD one record, but cannot read, edit or delete.
+      // The document id is "date_phone", so the same phone cannot sign twice a day.
+      allow create: if request.resource.data.keys().hasOnly(
+            ['name', 'course', 'phone', 'phoneKey', 'level', 'date', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100
+        && request.resource.data.course is string
+        && request.resource.data.course.size() > 0 && request.resource.data.course.size() <= 100
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() >= 7 && request.resource.data.phone.size() <= 20
+        && request.resource.data.phoneKey is string
+        && request.resource.data.level in ['100', '200', '300', '400', '500', '600']
+        && request.resource.data.date is string
+        && request.resource.data.date.size() == 10
+        && request.resource.data.createdAt == request.time
+        && id == request.resource.data.date + '_' + request.resource.data.phoneKey;
+
+      // Only approved lecturers can read the list.
+      allow read: if isLecturer();
+
+      allow update, delete: if false;
+    }
+  }
+}
